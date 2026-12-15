@@ -162,7 +162,7 @@ export const ReservationDetail: React.FC<ReservationDetailProps> = ({ onEdit }) 
           value={formatCustomerName(doc, '—')}
         />
         <DetailRow label={t('reservation:detailResource')} value={primaryResource ?? '—'} />
-        {typeof doc.guestCount === 'number' && (
+        {(doc.guestCount ?? 0) > 1 && (
           <DetailRow label={t('reservation:detailGuests')} value={String(doc.guestCount)} />
         )}
         {additionalResources.length > 0 && (

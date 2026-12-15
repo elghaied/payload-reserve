@@ -50,6 +50,7 @@ import { useReservationStatusMachine } from '../hooks/useReservationStatusMachin
 import '../primitives/EventPill/EventPill.css'
 import { EventPill } from '../primitives/EventPill/index.js'
 import { ReservationDetailProvider } from '../ReservationDetail/context.js'
+import { formatCustomerName } from '../ReservationDetail/formatters.js'
 import { ReservationDetail } from '../ReservationDetail/index.js'
 import './CalendarView.css'
 import { LaneTimelineView } from './LaneTimelineView.js'
@@ -254,6 +255,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ detailDisabled, deta
   // Monotonic request counters so a slow earlier fetch can't overwrite a newer one (D5)
   const reservationsSeq = useRef(0)
   const pendingSeq = useRef(0)
+  const pendingCountSeq = useRef(0)
   const [drawerDocId, setDrawerDocId] = useState<null | string>(null)
   const [initialData, setInitialData] = useState<Record<string, unknown> | undefined>(undefined)
   const [detailId, setDetailId] = useState<null | string>(null)
@@ -459,15 +461,25 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ detailDisabled, deta
         depth: '0',
         limit: '1',
         'where[status][equals]': defaultStatus,
+        // Same rule as the resource filter on the pending list (top-level or any item),
+        // so the badge is right before that list has loaded
+        ...(selectedResourceId
+          ? {
+              'where[or][0][resource][equals]': selectedResourceId,
+              'where[or][1][items.resource][equals]': selectedResourceId,
+            }
+          : {}),
         ...reservationTenantParams,
       })
+      const seq = ++pendingCountSeq.current
       const response = await fetch(`${apiUrl}?${params}`)
       const result = await response.json()
+      if (seq !== pendingCountSeq.current) {return} // a newer count (e.g. after the resource auto-select) superseded this one
       setPendingCount(result.totalDocs ?? 0)
     } catch {
       // silently ignore
     }
-  }, [apiUrl, defaultStatus, reservationTenantParams])
+  }, [apiUrl, defaultStatus, reservationTenantParams, selectedResourceId])
 
   useEffect(() => {
     void fetchPendingCount()
@@ -803,12 +815,8 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ detailDisabled, deta
     return field.name ?? ''
   }
 
-  const getCustomerName = (field: CalendarReservation['customer']): string => {
-    if (!field) {return ''}
-    if (typeof field === 'string') {return ''}
-    const parts = [field.firstName, field.lastName].filter(Boolean)
-    return parts.length > 0 ? parts.join(' ') : (field.name ?? '')
-  }
+  // Guest bookings have no customer: fall back to the guest, like the detail drawer
+  const getCustomerName = (r: CalendarReservation): string => formatCustomerName(r, '')
 
   const getEventLabel = (r: CalendarReservation, compact: boolean) => {
     const time = new Date(r.startTime).toLocaleTimeString(locale, {
@@ -820,7 +828,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ detailDisabled, deta
     if (compact) {
       return `${time} ${serviceName}`.trim()
     }
-    const customerName = getCustomerName(r.customer)
+    const customerName = getCustomerName(r)
     const parts = [time, serviceName, customerName].filter(Boolean)
     return parts.join(' - ')
   }
@@ -851,7 +859,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ detailDisabled, deta
           timeZone: reservationTimezone,
         })
       : '?'
-    const customerName = getCustomerName(r.customer) || t('reservation:calendarUnknownCustomer')
+    const customerName = getCustomerName(r) || t('reservation:calendarUnknownCustomer')
     const resourceNames = getResourceNames(r)
     const resourceStr =
       resourceNames.length > 0
@@ -974,7 +982,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ detailDisabled, deta
             minute: '2-digit',
             timeZone: reservationTimezone,
           })
-          const label = [getResName(r.service), getCustomerName(r.customer)]
+          const label = [getResName(r.service), getCustomerName(r)]
             .filter(Boolean)
             .join(' - ')
           const hasItems = Array.isArray(r.items) && r.items.length > 0
@@ -1662,7 +1670,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ detailDisabled, deta
                 <tr className={styles.pendingRow} key={r.id} role="row">
                   <td className={styles.pendingTd} role="cell">
                     <input
-                      aria-label={getCustomerName(r.customer) || r.id}
+                      aria-label={getCustomerName(r) || r.id}
                       checked={selectedIds.has(r.id)}
                       onChange={() => toggleSelect(r.id)}
                       type="checkbox"
@@ -1685,7 +1693,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ detailDisabled, deta
                       role="button"
                       tabIndex={0}
                     >
-                      {getCustomerName(r.customer) || t('reservation:calendarUnknownCustomer')}
+                      {getCustomerName(r) || t('reservation:calendarUnknownCustomer')}
                     </span>
                   </td>
                   <td
@@ -1835,7 +1843,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ detailDisabled, deta
               {label}
               {key === 'pending' && pendingCount > 0 && (
                 <span className={styles.pendingBadge}>
-                  {selectedResourceId ? filteredPendingReservations.length : pendingCount}
+                  {pendingCount}
                 </span>
               )}
             </button>

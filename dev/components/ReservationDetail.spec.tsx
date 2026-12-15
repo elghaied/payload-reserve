@@ -102,6 +102,15 @@ describe('ReservationDetail', () => {
     expect(screen.queryByText('Customer')).toBeNull()
   })
 
+  it('shows the guest count only for a party of more than one', () => {
+    const { rerender } = renderDetail({ ...baseDoc, guestCount: 1 })
+    expect(screen.queryByText('Guests')).toBeNull()
+
+    rerenderDetail(rerender, { ...baseDoc, guestCount: 3 }, { refresh: vi.fn() })
+    expect(screen.getByText('Guests')).toBeTruthy()
+    expect(screen.getByText('3')).toBeTruthy()
+  })
+
   it('resets feedback and busy when doc.id changes', async () => {
     vi.stubGlobal(
       'fetch',

@@ -143,9 +143,11 @@ function makeFetchMock(
     pending?: CalendarReservation[]
     reservations?: CalendarReservation[]
     reservationsSequence?: CalendarReservation[][]
+    resources?: { id: string; name: string }[]
   } = {},
 ) {
   const pending = opts.pending ?? []
+  const resources = opts.resources ?? []
   const sequence = opts.reservationsSequence ?? [opts.reservations ?? []]
   let listCall = 0
   return vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
@@ -154,7 +156,7 @@ function makeFetchMock(
       return Promise.resolve(jsonResponse({}, 404))
     }
     if (url.includes('/api/resources')) {
-      return Promise.resolve(jsonResponse({ docs: [], totalDocs: 0 }))
+      return Promise.resolve(jsonResponse({ docs: resources, totalDocs: resources.length }))
     }
     if (url.includes('/api/reservations')) {
       if ((init?.method ?? 'GET') === 'PATCH') {
@@ -162,7 +164,12 @@ function makeFetchMock(
       }
       if (url.includes('status')) {
         if (url.includes('depth=0')) {
-          return Promise.resolve(jsonResponse({ totalDocs: pending.length }))
+          // Honors the count's resource filter (top-level resource only: fixtures have no items)
+          const resourceId = new URL(url, 'http://x').searchParams.get('where[or][0][resource][equals]')
+          const counted = resourceId
+            ? pending.filter((r) => typeof r.resource === 'object' && r.resource.id === resourceId)
+            : pending
+          return Promise.resolve(jsonResponse({ totalDocs: counted.length }))
         }
         return Promise.resolve(jsonResponse({ docs: pending, totalDocs: pending.length }))
       }
@@ -642,6 +649,23 @@ describe('CalendarView on a phone', () => {
       fireEvent.keyDown(target, { key: 'ArrowLeft' })
       expect(chips[selectedIndex - 1].getAttribute('aria-pressed')).toBe('true')
     }
+  })
+
+  it('names a guest booking after the guest in the pending list', async () => {
+    const guestBooking = { ...reservationA, customer: undefined, guest: { name: 'Walk-in Guest' } }
+    await renderCalendar({}, makeFetchMock({ pending: [guestBooking] }))
+    fireEvent.click(screen.getByRole('button', { name: /Pending/ }))
+    await waitFor(() => expect(screen.getByText('Walk-in Guest')).toBeTruthy())
+    expect(screen.queryByText('Unknown customer')).toBeNull()
+  })
+
+  it('badges the selected resource\'s pending count before the pending list is opened', async () => {
+    // A single resource is auto-selected; only reservationA is on it
+    await renderCalendar(
+      {},
+      makeFetchMock({ pending: [reservationA, reservationB], resources: [{ id: 'r1', name: 'Chair 1' }] }),
+    )
+    await waitFor(() => expect(screen.getByRole('button', { name: /Pending/ }).textContent).toBe('Pending1'))
   })
 
   it('pending rows carry data-labels so the card layout can name each cell', async () => {
