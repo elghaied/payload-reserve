@@ -5,6 +5,7 @@
     "payload-reserve": "4.4.3"
   },
   "changesets": [
+    "calendar-guest-name-pending-badge",
     "payload-4",
     "staff-option"
   ]

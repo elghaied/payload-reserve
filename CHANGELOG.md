@@ -5,13 +5,23 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [5.0.0-next.2] - 2026-12-16
+
+### Fixed
+
+- Calendar: guest bookings show the guest's name (then e-mail, then phone) in the pending list, pills and tooltips instead of "Unknown customer".
+- Calendar: the Pending badge counts the selected resource's pending bookings on the server, so it no longer reads 0 until the pending list is opened (single-resource installs auto-select their resource).
+- Reservation detail: the guest count row shows only for a party of more than one.
+
 ## [5.0.0-next.1] - 2026-11-25
 
 ### Added
+
 - `staff` option for `userCollection` mode: `staff: { roleField: 'roles', roles: ['admin'] }` (and/or `staff.isStaff: (user) => boolean`) tells the plugin which users of the shared collection are staff, without `resourceOwnerMode` or `staffProvisioning`. `roleField` may hold a string or an array of strings. Those users can change reservation status, book for others, skip the schedule and cancellation-notice rules, and use the staff endpoints (customer search, held slots, resource availability).
 - Boot setup check: warns when `userCollection` is set with no staff rule, since every user there — admins included — is then treated as a customer.
 
 ### Fixed
+
 - `resourceOwnerMode.roleField` is now the field `adminRoles` are matched against for staff detection too. It was ignored there (only `staffProvisioning.roleField` was read), so an admin whose role lived in a differently named field was treated as a customer. Configs where the two fields are the same, or `resourceOwnerMode.roleField` is unset, behave as before.
 
 ## [5.0.0-next.0] - 2026-11-17
@@ -21,6 +31,7 @@ Prerelease for Payload 4, published under the `next` dist-tag (`pnpm add payload
 Payload 4 support. This major requires `payload`, `@payloadcms/ui` and `@payloadcms/translations` `^4.0.0-beta.9` (Node `^24.22.3 || >=26.13.1`, Next.js 16.4+ when used with Next). Payload 3 projects stay on `payload-reserve` 4.x.
 
 ### Changed
+
 - Every internal Local API call passes `overrideAccess` explicitly. Payload 4 flipped the default to `false`; the plugin's hooks, endpoints and services keep the behaviour they had on Payload 3.
 - Standalone-mode access rules that used to rely on Payload's default are now explicit, because Payload 4's default admits only the admin user collection: customers may still `create` their own reservation through the collection API and `read` Services, Resources and Schedules.
 - Plugin collections set `versions: false` and `authorship: false`, so installing or upgrading adds no version tables or `createdBy`/`updatedBy` columns. Opt back in through `collectionOverrides`.
@@ -39,6 +50,7 @@ Payload 4 support. This major requires `payload`, `@payloadcms/ui` and `@payload
 - Endpoint errors that used `message` (`/reserve/cancel`, customer search, one `/reserve/availability` case) now also carry `error`, the key every other endpoint uses. `message` is kept.
 
 ### Upgrading
+
 - If you call the Local API on the plugin's collections from your own code, add `overrideAccess: true` where you relied on the old default (`npx @payloadcms/codemod` does this).
 - Under `userCollection` mode with no `access` configured, the plugin's collections now fall back to Payload 4's default (admin collection only) instead of "any signed-in user".
 
